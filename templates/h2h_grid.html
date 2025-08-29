@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Head-to-Head Matrix</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { --cell: 72px; --namew: 220px; --toph: 92px; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color:#111; }
+    .wrap { padding: 16px; max-width: calc(16px + var(--namew) + 16px + 12*var(--cell)); }
+
+    .grid-wrap { overflow: auto; border: 1px solid #eee; border-radius: 12px; }
+    table { border-collapse: separate; border-spacing: 0; }
+
+
+    thead th { position: sticky; top: 0; z-index: 3; background: #fafafa; }
+    tbody th { position: sticky; left: 0; z-index: 2; background: #fafafa; }
+
+    th, td {
+      border-right: 1px solid #eee;
+      border-bottom: 1px solid #eee;
+      text-align: center;
+      vertical-align: middle;
+    }
+    thead th {
+      height: var(--toph); min-width: var(--cell); padding: 8px 6px; white-space: nowrap;
+    }
+    thead th:first-child {
+      left: 0; z-index: 4; width: var(--namew); min-width: var(--namew);
+    }
+    tbody th {
+      width: var(--namew); min-width: var(--namew); padding: 8px 10px; text-align: left;
+    }
+    td { width: var(--cell); height: var(--cell); }
+
+    .team-head { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .team-rowhead { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 28px; height: 28px; object-fit: contain; border-radius: 8px; border: 1px solid #f0f0f0; background:#fff; }
+    .logo-lg { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; border: 1px solid #f0f0f0; background:#fff; }
+    .name { font-weight: 600; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .muted { color:#666; font-size: 12px; }
+
+    /* Heat colors */
+    .empty { background: #f8f8f8; color:#999; }
+    .even  { background: #dcdcdc; } /* exactly 50% */
+    .g1    { background: #cfe9cf; } /* 50–70% */
+    .g2    { background: #a9d6a9; } /* >70% */
+    .r1    { background: #f2c8c8; } /* 30–50% */
+    .r2    { background: #e79d9d; } /* <30% */
+
+    .cell { font-size: 12px; line-height: 1.2; padding: 6px; }
+    .pct { font-weight: 700; }
+    .diag { background: #f5f5f5; color:#bbb; }
+
+    .legend { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin: 12px 0 18px; }
+    .swatch { width: 18px; height: 18px; border:1px solid #ddd; border-radius: 4px; display:inline-block; vertical-align:middle; }
+    .header-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom: 12px; }
+    a { color:#0b62d6; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header-bar">
+    <div><a href="/">← Back</a></div>
+    <h1 style="margin: 0;">Head-to-Head Matrix</h1>
+    <div></div>
+  </div>
+
+  <div class="legend">
+    <span><span class="swatch even"></span> 50%</span>
+    <span><span class="swatch g1"></span> 50–60%</span>
+    <span><span class="swatch g2"></span> >60%</span>
+    <span><span class="swatch r1"></span> 40–50%</span>
+    <span><span class="swatch r2"></span> <40%</span>
+    <span><span class="swatch empty"></span> no games</span>
+  </div>
+
+  <div class="grid-wrap">
+    <table>
+      <thead>
+      <tr>
+        <!-- top-left corner cell -->
+        <th>
+          <div class="muted">row: team A<br>col: team B</div>
+        </th>
+        {% for c, lab in enumerate(labels) %}
+        <th>
+          <div class="team-head">
+            <img class="logo-lg" src="{{ lab.logo or '' }}" alt="" onerror="this.style.display='none'">
+            <div class="name" title="{{ lab.name }}">{{ lab.name }}</div>
+          </div>
+        </th>
+        {% endfor %}
+      </tr>
+      </thead>
+
+      <tbody>
+      {% for r, lab in enumerate(labels) %}
+      <tr>
+        <!-- left row header: logo + name -->
+        <th>
+          <div class="team-rowhead">
+            <img class="logo" src="{{ lab.logo or '' }}" alt="" onerror="this.style.display='none'">
+            <div class="name" title="{{ lab.name }}">{{ lab.name }}</div>
+          </div>
+        </th>
+
+        {% for c, _ in enumerate(labels) %}
+        {% set cell = matrix[r][c] %}
+
+        {% if cell.self %}
+        <td class="diag">—</td>
+        {% else %}
+        {% if cell.meet == 0 %}
+        {% set klass = 'empty' %}
+        {% else %}
+        {% if cell.pct == 0.5 %}
+        {% set klass = 'even' %}
+        {% elif cell.pct > 0.7 %}
+        {% set klass = 'g2' %}
+        {% elif cell.pct > 0.5 %}
+        {% set klass = 'g1' %}
+        {% elif cell.pct < 0.3 %}
+        {% set klass = 'r2' %}
+        {% elif cell.pct < 0.5 %}
+        {% set klass = 'r1' %}
+        {% else %}
+        {% set klass = 'even' %}
+        {% endif %}
+        {% endif %}
+
+        <td class="{{ klass }}">
+          <div class="cell">
+            {% if cell.meet == 0 %}
+            <div class="muted">0–0–0</div>
+            <div class="pct">—</div>
+            {% else %}
+            <div><b>{{ cell.w }}</b>-{{ cell.l }}-{{ cell.t }}</div>
+            <div class="pct">{{ (cell.pct*100)|round(1) }}%</div>
+            <div class="muted">{{ cell.meet }} gp</div>
+            {% endif %}
+          </div>
+        </td>
+        {% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

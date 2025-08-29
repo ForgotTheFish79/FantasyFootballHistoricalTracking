@@ -1,0 +1,17 @@
+This is a ESPN fantasy league history application
+
+Features:
+Localhost website that pulls data from ESPN fantasy football API
+
+Tracks the franchise across owners
+Tracks franchises win-loss records
+Tracks Head to head record between two franchises historically
+includes a dataminer that can find valid ESPN public leagues as well as how far back it goes
+
+Languages used:
+Javascript, HTML+CSS, Python backend
+
+
+Future Goals:
+Get off local host
+Track Championships

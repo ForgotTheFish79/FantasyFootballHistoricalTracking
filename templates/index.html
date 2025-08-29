@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Franchise Lookup</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --sidebar-w: 280px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    .app { display: flex; min-height: 100vh; }
+    /* LEFT SIDEBAR */
+    .sidebar {
+      width: var(--sidebar-w);
+      border-right: 1px solid #eee;
+      padding: 16px 12px;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; background: #fafafa;
+    }
+    .sidebar h2 { font-size: 18px; margin: 6px 8px 12px; }
+    .team-list { display: grid; gap: 8px; }
+    .team-row {
+      display: grid; grid-template-columns: 40px 1fr; gap: 10px;
+      align-items: center; padding: 8px; border: 1px solid #eee;
+      border-radius: 10px; background: #fff; cursor: pointer;
+      transition: transform 0.04s ease, box-shadow 0.12s ease;
+    }
+    .team-row:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .team-row .logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid #f0f0f0; }
+    .team-row .meta { display: flex; flex-direction: column; min-width: 0; }
+    .team-row .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .team-row .id { font-size: 12px; color: #666; }
+
+    /* MAIN CONTENT */
+    .content { flex: 1; padding: 28px; max-width: 980px; }
+    .content h1 { margin-top: 0; }
+    input[type="number"], input[type="text"] {
+      width: 100%; padding: 10px; font-size: 16px;
+      border: 1px solid #ccc; border-radius: 8px;
+    }
+    #result, #h2hResult {
+      margin-top: 18px; padding: 14px; border: 1px solid #eee; border-radius: 10px;
+    }
+    .row { display: flex; align-items: center; gap: 12px; }
+    .logo-lg { width: 64px; height: 64px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid #f0f0f0; }
+    .name { font-weight: 700; }
+    .muted { color: #666; }
+    hr { margin: 32px 0; }
+    .hint { color: #666; font-size: 13px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- the banner of teams -->
+  <aside class="sidebar">
+    <h2>Teams</h2>
+    <div id="teamList" class="team-list">Loading…</div>
+    <div class="hint" style="margin:10px 8px 0;">
+      Click a team to fill inputs.<br>
+      First click → Team A <br>
+      Second click → Team B<br>
+      Ctrl‑click → View Team Stats
+    </div>
+  </aside>
+
+
+  <main class="content">
+
+
+    <h1>Franchise Statistics Lookup</h1>
+
+    <!-- Single team lookup -->
+    <input id="teamId" type="number" placeholder="Enter Team ID (e.g., 1, 2…)" />
+    <div id="result" class="muted">Type a team ID and press Enter, or select from the left.</div>
+
+    <hr>
+
+    <!-- Head-to-head lookup -->
+    <h2>Head‑to‑Head Lookup</h2>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <input id="teamA" type="number" placeholder="Team A ID" style="flex:1; min-width:140px;">
+      <span>vs</span>
+      <input id="teamB" type="number" placeholder="Team B ID" style="flex:1; min-width:140px;">
+    </div>
+    <div class="hint">Type in team ID numbers, or click teams in the left banner.</div>
+    <div id="h2hResult" class="muted" style="margin-top:12px;">Enter two IDs and press Enter.</div>
+    <div style="margin-bottom:20px;">
+      <a href="/grid" class="btn">View Full Head-to-Head Matrix</a>
+      <style>.btn {
+        display: inline-block;
+        padding: 10px 18px;
+        background: #0b62d6;
+        color: #ffffff;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 600;
+        transition: background 0.2s ease;
+      }
+      .btn:hover {
+        background: #094ca5;
+      }
+      </style>
+      <a href="/switch" class="btn" style="background:#6b7280;">Switch League</a>
+    </div>
+  </main>
+</div>
+
+<script>
+
+  async function postJSON(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    });
+    const ct = res.headers.get('content-type') || '';
+    const text = await res.text();
+    let data = null;
+    if (ct.includes('application/json')) {
+      try { data = JSON.parse(text); } catch {}
+    }
+    if (!res.ok) {
+      const msg = data?.error || `HTTP ${res.status} – ${text.slice(0,120)}…`;
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  // fill the banner with the teams in the league
+  async function loadTeams() {
+    const listEl = document.getElementById('teamList');
+    try {
+      const res = await fetch('/teams');
+      const { teams } = await res.json();
+      if (!teams || teams.length === 0) {
+        listEl.textContent = 'No teams found.';
+        return;
+      }
+      listEl.innerHTML = '';
+      for (const t of teams) {
+        const row = document.createElement('div');
+        row.className = 'team-row';
+        row.title = `${t.name} (ID ${t.id})`;
+        row.innerHTML = `
+            <img class="logo" src="${t.logo_url || ''}" alt="" onerror="this.style.display='none'">
+            <div class="meta">
+              <div class="name">${t.name}</div>
+              <div class="id">ID: ${t.id}</div>
+            </div>
+          `;
+        row.addEventListener('click', (e) => handleTeamClick(e, t));
+        listEl.appendChild(row);
+      }
+    } catch (e) {
+      listEl.textContent = 'Failed to load teams.';
+    }
+  }
+
+
+  // Odd clicks fills box 1 of H2H, even clicks fill box 2 of H2h
+  // ctrl click fills info box
+  function handleTeamClick(event, team) {
+    const teamIdInput = document.getElementById('teamId');
+    const a = document.getElementById('teamA');
+    const b = document.getElementById('teamB');
+
+    if (event.ctrlKey) {
+      teamIdInput.value = team.id;
+      teamIdInput.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+      return;
+    }
+
+    if (!a.value) {
+      a.value = team.id;
+    } else if (!b.value) {
+      b.value = team.id;
+    } else {
+
+      a.value = team.id;
+      b.value = '';
+    }
+    if (a.value && b.value) {
+
+      lookupH2H(a.value, b.value);
+    }
+  }
+
+
+  const input = document.getElementById('teamId');
+  const result = document.getElementById('result');
+
+  async function lookupTeam(teamId) {
+    result.textContent = 'Looking up…';
+    try {
+      const data = await postJSON('/lookup', { team_id: Number(teamId) });
+
+      const logo = data?.team_visual?.logo_url
+              ? `<img class="logo-lg" src="${data.team_visual.logo_url}" alt="Team Logo" onerror="this.style.display='none'">`
+              : '';
+
+      const v = (x) => (x === null || x === undefined || x === '' ? '—' : x);
+
+
+      const seasons = (data?.franchise?.seasons_covered) || { start: '—', end: '—' };
+
+      result.innerHTML = `
+      <div class="row">
+        ${logo}
+        <div>
+          <div class="name">${v(data?.team_visual?.display_name)}</div>
+          <div class="muted">All‑time:
+            <b>${v(data?.franchise?.total_wins)}‑${v(data?.franchise?.total_losses)}‑${v(data?.franchise?.total_ties)}</b>
+            (win% ${v(data?.franchise?.win_pct)})
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;">
+        <div class="muted">Franchise ID: <b>${v(data?.franchise?.franchise_id)}</b> </div>
+        <div class="muted">Current Owner: <b>${v(data?.franchise?.current_owner)}</b></div>
+        <div class="muted">Owners History:
+          ${(data?.franchise?.owners_history || []).map(o => `<code>${o}</code>`).join(', ') || '—'}
+        </div>
+        <div class="muted">Seasons Covered: ${v(seasons.start)}–${v(seasons.end)}</div>
+      </div>
+
+      <div style="margin-top:10px;">
+        <div><b>Latest Season (${v(data?.latest_season?.year)}):</b>
+          ${v(data?.latest_season?.wins)}‑${v(data?.latest_season?.losses)}${
+              data?.latest_season?.ties != null ? `‑${v(data.latest_season.ties)}` : ''
+      }
+        </div>
+        <div class="muted">PF: ${v(data?.latest_season?.points_for)}
+          | PA: ${v(data?.latest_season?.points_against)}
+          | Standing: ${v(data?.latest_season?.standing)}</div>
+      </div>
+    `;
+    } catch (err) {
+      result.textContent = 'Error: ' + err.message;
+    }
+  }
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && input.value.trim() !== '') {
+      lookupTeam(input.value.trim());
+    }
+  });
+
+
+  const teamA = document.getElementById('teamA');
+  const teamB = document.getElementById('teamB');
+  const h2hResult = document.getElementById('h2hResult');
+
+  async function lookupH2H(a, b) {
+    h2hResult.textContent = 'Looking up…';
+    try {
+      const data = await postJSON('/h2h', { team_id_a: Number(a), team_id_b: Number(b) });
+
+      const logoA = data.team_a.logo_url ? `<img class="logo-lg" src="${data.team_a.logo_url}" alt="" onerror="this.style.display='none'">` : '';
+      const logoB = data.team_b.logo_url ? `<img class="logo-lg" src="${data.team_b.logo_url}" alt="" onerror="this.style.display='none'">` : '';
+      const v = (x) => (x === null || x === undefined || x === '' ? '—' : x);
+
+      h2hResult.innerHTML = `
+          <div class="row" style="gap:14px;">
+            <div class="row" style="gap:8px;">
+              ${logoA}
+              <div>
+                <div class="name">${v(data.team_a.name)}</div>
+                <div class="muted">ID: ${v(data.team_a.id)} | Slot: ${v(data.team_a.slot)}</div>
+              </div>
+            </div>
+            <div class="muted">vs</div>
+            <div class="row" style="gap:8px;">
+              ${logoB}
+              <div>
+                <div class="name">${v(data.team_b.name)}</div>
+                <div class="muted">ID: ${v(data.team_b.id)} | Slot: ${v(data.team_b.slot)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="muted" style="margin-top:6px;">
+            Head‑to‑Head (A vs B): <b>${v(data.h2h.wins)}‑${v(data.h2h.losses)}‑${v(data.h2h.ties)}</b>
+            | Meetings: <b>${v(data.h2h.meetings)}</b>
+            | A win%: <b>${v(data.h2h.a_vs_b_win_pct)}</b>
+          </div>
+        `;
+    } catch (err) {
+      h2hResult.textContent = 'Error: ' + err.message;
+    }
+  }
+
+  function maybeH2H(e) {
+    if (e.key === 'Enter') {
+      const a = teamA.value.trim();
+      const b = teamB.value.trim();
+      if (a !== '' && b !== '') lookupH2H(a, b);
+    }
+  }
+
+  teamA.addEventListener('keydown', maybeH2H);
+  teamB.addEventListener('keydown', maybeH2H);
+
+
+  loadTeams();
+</script>
+<script>
+
+  history.replaceState(null, '', location.href);
+</script>
+
+</body>
+</html>
